@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShareContext — AI Chat to Gist</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #05070f;
+      --surface: #0c0f1e;
+      --surface2: #111528;
+      --border: rgba(255,255,255,0.07);
+      --border-bright: rgba(99,179,255,0.3);
+      --text: #e8edf7;
+      --text-muted: #5a6480;
+      --text-dim: #8892aa;
+      --accent: #63b3ff;
+      --accent2: #a78bfa;
+      --accent3: #34d399;
+      --danger: #f87171;
+      --glow: rgba(99,179,255,0.15);
+      --glow-strong: rgba(99,179,255,0.3);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    html { height: 100%; }
+
+    body {
+      font-family: 'Sora', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Ambient background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(99,179,255,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(167,139,250,0.05) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 60% at 50% 50%, rgba(52,211,153,0.02) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Subtle grid */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.012) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.012) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(28px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── HEADER ───────────────────────────────── */
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+      animation: fadeUp 0.7s 0.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .logo-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 56px; height: 56px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #1a2240 0%, #0e1530 100%);
+      border: 1px solid var(--border-bright);
+      margin-bottom: 20px;
+      position: relative;
+      box-shadow: 0 0 30px rgba(99,179,255,0.12), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+
+    .logo-mark svg { display: block; }
+
+    .logo-mark::after {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: 15px;
+      background: linear-gradient(135deg, rgba(99,179,255,0.3), transparent 50%);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .brand-name {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #e8edf7 30%, #63b3ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+      margin-bottom: 10px;
+    }
+
+    .brand-sub {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      font-weight: 400;
+      letter-spacing: 0.01em;
+    }
+
+    /* ── CARD ─────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 32px 64px rgba(0,0,0,0.4);
+      animation: fadeUp 0.7s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(99,179,255,0.4), transparent);
+    }
+
+    /* ── INPUT SECTION ────────────────────────── */
+    .input-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .input-label-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    .url-input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 48px 14px 16px;
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+      caret-color: var(--accent);
+    }
+
+    .url-input::placeholder {
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+
+    .url-input:focus {
+      border-color: rgba(99,179,255,0.4);
+      box-shadow: 0 0 0 3px rgba(99,179,255,0.08), 0 1px 2px rgba(0,0,0,0.2);
+      background: #131728;
+    }
+
+    .input-clear {
+      position: absolute;
+      right: 14px; top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: none;
+      padding: 4px;
+      border-radius: 6px;
+      transition: color 0.15s, background 0.15s;
+      line-height: 1;
+    }
+
+    .input-clear:hover { color: var(--text-dim); background: rgba(255,255,255,0.06); }
+    .input-clear.visible { display: flex; }
+
+    /* ── DETECTOR PILL ────────────────────────── */
+    .detector {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: all 0.3s;
+      min-height: 24px;
+    }
+
+    .detector-icon {
+      width: 22px; height: 22px;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      transition: all 0.3s;
+      flex-shrink: 0;
+    }
+
+    .detector.detected { color: var(--text-dim); }
+    .detector.detected .detector-icon {
+      background: rgba(99,179,255,0.1);
+      border-color: rgba(99,179,255,0.25);
+    }
+
+    .detector-badge {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: rgba(99,179,255,0.08);
+      border: 1px solid rgba(99,179,255,0.15);
+      color: var(--accent);
+      letter-spacing: 0.03em;
+      margin-left: auto;
+    }
+
+    /* ── DIVIDER ──────────────────────────────── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 22px 0;
+    }
+
+    /* ── OPTIONS ──────────────────────────────── */
+    .options-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .opt-btn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.2s;
+      color: var(--text-muted);
+      font-family: 'Sora', sans-serif;
+    }
+
+    .opt-btn:hover {
+      border-color: rgba(99,179,255,0.2);
+      color: var(--text-dim);
+      background: #131728;
+    }
+
+    .opt-btn.active {
+      background: rgba(99,179,255,0.08);
+      border-color: rgba(99,179,255,0.3);
+      color: var(--accent);
+      box-shadow: 0 0 16px rgba(99,179,255,0.06);
+    }
+
+    .opt-icon { font-size: 18px; line-height: 1; }
+    .opt-label { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
+
+    /* ── CONVERT BUTTON ───────────────────────── */
+    .convert-btn {
+      width: 100%;
+      padding: 15px;
+      border-radius: var(--radius-sm);
+      border: none;
+      font-family: 'Sora', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+      color: #fff;
+      letter-spacing: 0.02em;
+      box-shadow: 0 4px 24px rgba(99,130,255,0.3), 0 1px 0 rgba(255,255,255,0.15) inset;
+    }
+
+    .convert-btn::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+      transition: left 0.5s;
+    }
+
+    .convert-btn:hover::before { left: 150%; }
+
+    .convert-btn:hover {
+      box-shadow: 0 6px 32px rgba(99,130,255,0.4), 0 1px 0 rgba(255,255,255,0.15) inset;
+      transform: translateY(-1px);
+    }
+
+    .convert-btn:active { transform: translateY(0); }
+
+    .convert-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .convert-btn.loading .btn-text { opacity: 0; }
+    .convert-btn.loading .btn-spinner { opacity: 1; }
+
+    .btn-inner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-spinner {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      opacity: 0;
+    }
+
+    @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+    /* ── STATUS ───────────────────────────────── */
+    .status-area {
+      margin-top: 16px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .status-area.visible { max-height: 200px; }
+
+    .status-inner {
+      padding: 13px 15px;
+      font-size: 13px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .status-inner.success {
+      background: rgba(52,211,153,0.07);
+      border: 1px solid rgba(52,211,153,0.2);
+      color: #6ee7b7;
+      border-radius: var(--radius-sm);
+    }
+
+    .status-inner.error {
+      background: rgba(248,113,113,0.07);
+      border: 1px solid rgba(248,113,113,0.2);
+      color: #fca5a5;
+      border-radius: var(--radius-sm);
+    }
+
+    .status-inner.info {
+      background: rgba(99,179,255,0.07);
+      border: 1px solid rgba(99,179,255,0.2);
+      color: #93c5fd;
+      border-radius: var(--radius-sm);
+    }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+
+    .status-inner.success .status-dot { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+    .status-inner.error .status-dot { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+    .status-inner.info .status-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: pulse-dot 1.4s ease-in-out infinite; }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .status-msg { line-height: 1.5; font-weight: 500; }
+
+    /* ── SUPPORTED SERVICES ───────────────────── */
+    .services {
+      margin-top: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .services-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .service-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      transition: all 0.2s;
+      cursor: default;
+    }
+
+    .chip:hover {
+      border-color: rgba(99,179,255,0.2);
+      color: var(--text-dim);
+    }
+
+    /* ── FOOTER ───────────────────────────────── */
+    .footer {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 12px;
+      color: var(--text-muted);
+      animation: fadeUp 0.7s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+    .footer a:hover { color: var(--accent); }
+
+    .footer-sep { opacity: 0.3; }
+
+    /* ── RESULT PREVIEW (bonus) ───────────────── */
+    .result-card {
+      margin-top: 16px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .result-card.visible { max-height: 300px; }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .result-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .result-actions { display: flex; gap: 6px; }
+
+    .result-action-btn {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: 'Sora', sans-serif;
+      transition: all 0.15s;
+      font-weight: 500;
+    }
+
+    .result-action-btn:hover {
+      border-color: rgba(99,179,255,0.3);
+      color: var(--accent);
+    }
+
+    .result-action-btn.primary {
+      background: rgba(99,179,255,0.1);
+      border-color: rgba(99,179,255,0.3);
+      color: var(--accent);
+    }
+
+    .result-action-btn.primary:hover {
+      background: rgba(99,179,255,0.18);
+    }
+
+    .result-preview {
+      padding: 14px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11.5px;
+      line-height: 1.7;
+      color: var(--text-dim);
+      max-height: 200px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .result-preview::-webkit-scrollbar { width: 4px; }
+    .result-preview::-webkit-scrollbar-track { background: transparent; }
+    .result-preview::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* ── RESPONSIVE ───────────────────────────── */
+    @media (max-width: 480px) {
+      .card { padding: 20px; }
+      .brand-name { font-size: 24px; }
+      .options-row { flex-wrap: wrap; }
+      .opt-btn { min-width: calc(50% - 4px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <!-- Header -->
+    <header class="header">
+      <div class="logo-mark">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+          <path d="M5 8.5h16M5 13h12.5M5 17.5h9" stroke="#63b3ff" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="21" cy="17.5" r="3.5" fill="none" stroke="#a78bfa" stroke-width="1.5"/>
+          <path d="M21 16.2v1.3l.8.8" stroke="#a78bfa" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="brand-name">ShareContext</div>
+      <div class="brand-sub">Turn AI conversations into portable text files</div>
+    </header>
+
+    <!-- Main Card -->
+    <div class="card">
+
+      <!-- Input -->
+      <div class="input-label">
+        <span class="input-label-dot"></span>
+        Chat Share URL
+      </div>
+      <div class="input-wrap">
+        <input
+          class="url-input"
+          type="url"
+          id="chatUrl"
+          placeholder="https://chatgpt.com/share/..."
+          spellcheck="false"
+          autocomplete="off"
+        >
+        <button class="input-clear" id="clearBtn" title="Clear">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Detector -->
+      <div class="detector" id="detector">
+        <div class="detector-icon" id="detectorIcon">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+            <circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.3"/>
+            <path d="M6 4v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+            <circle cx="6" cy="9" r="0.6" fill="currentColor"/>
+          </svg>
+        </div>
+        <span id="detectorText">Paste a share link to begin</span>
+        <span class="detector-badge" id="detectorBadge" style="display:none"></span>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Format Options -->
+      <div class="options-row" id="formatOptions">
+        <button class="opt-btn active" data-format="txt">
+          <span class="opt-icon">📄</span>
+          <span class="opt-label">.TXT</span>
+        </button>
+        <button class="opt-btn" data-format="md">
+          <span class="opt-icon">✦</span>
+          <span class="opt-label">.MD</span>
+        </button>
+        <button class="opt-btn" data-format="json">
+          <span class="opt-icon">{ }</span>
+          <span class="opt-label">.JSON</span>
+        </button>
+        <button class="opt-btn" data-format="copy">
+          <span class="opt-icon">⎘</span>
+          <span class="opt-label">COPY</span>
+        </button>
+      </div>
+
+      <!-- Convert Button -->
+      <button class="convert-btn" id="convertBtn">
+        <div class="btn-inner btn-text">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+            <path d="M2 7.5h11M9.5 4l3.5 3.5L9.5 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Convert to Text
+        </div>
+        <div class="btn-spinner"></div>
+      </button>
+
+      <!-- Status -->
+      <div class="status-area" id="statusArea">
+        <div class="status-inner" id="statusInner">
+          <div class="status-dot"></div>
+          <div class="status-msg" id="statusMsg"></div>
+        </div>
+      </div>
+
+      <!-- Result preview -->
+      <div class="result-card" id="resultCard">
+        <div class="result-header">
+          <span class="result-title">Preview</span>
+          <div class="result-actions">
+            <button class="result-action-btn" id="copyPreviewBtn">Copy</button>
+            <button class="result-action-btn primary" id="downloadPreviewBtn">↓ Download</button>
+          </div>
+        </div>
+        <div class="result-preview" id="resultPreview"></div>
+      </div>
+
+      <!-- Supported Services -->
+      <div class="services">
+        <span class="services-label">Supports</span>
+        <div class="service-chips">
+          <span class="chip">ChatGPT</span>
+          <span class="chip">Claude</span>
+          <span class="chip">Gemini</span>
+          <span class="chip">Perplexity</span>
+          <span class="chip">Grok</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <a href="#">Privacy</a>
+      <span class="footer-sep">·</span>
+      <a href="#">GitHub</a>
+      <span class="footer-sep">·</span>
+      <span>ShareContext v1.0</span>
+    </footer>
+  </div>
+
+  <script>
+    const urlInput    = document.getElementById('chatUrl');
+    const clearBtn    = document.getElementById('clearBtn');
+    const convertBtn  = document.getElementById('convertBtn');
+    const detector    = document.getElementById('detector');
+    const detectorIcon= document.getElementById('detectorIcon');
+    const detectorText= document.getElementById('detectorText');
+    const detectorBadge = document.getElementById('detectorBadge');
+    const statusArea  = document.getElementById('statusArea');
+    const statusInner = document.getElementById('statusInner');
+    const statusMsg   = document.getElementById('statusMsg');
+    const resultCard  = document.getElementById('resultCard');
+    const resultPreview = document.getElementById('resultPreview');
+    const copyPreviewBtn = document.getElementById('copyPreviewBtn');
+    const downloadPreviewBtn = document.getElementById('downloadPreviewBtn');
+    const formatBtns  = document.querySelectorAll('.opt-btn');
+
+    let selectedFormat = 'txt';
+    let lastResult = '';
+
+    // Service detection map
+    const services = [
+      { name: 'ChatGPT',    emoji: '🟢', patterns: ['chatgpt.com', 'chat.openai.com'] },
+      { name: 'Claude',     emoji: '🟠', patterns: ['claude.ai'] },
+      { name: 'Gemini',     emoji: '🔵', patterns: ['gemini.google.com', 'aistudio.google.com', 'g.co/gemini'] },
+      { name: 'Perplexity', emoji: '🟣', patterns: ['perplexity.ai'] },
+      { name: 'Grok',       emoji: '⚫', patterns: ['grok.com', 'x.com/i/grok'] },
+    ];
+
+    function detectService(url) {
+      if (!url) return null;
+      try {
+        const lower = url.toLowerCase();
+        return services.find(s => s.patterns.some(p => lower.includes(p))) || null;
+      } catch { return null; }
+    }
+
+    // URL input listener
+    urlInput.addEventListener('input', () => {
+      const val = urlInput.value.trim();
+      clearBtn.classList.toggle('visible', val.length > 0);
+
+      const svc = detectService(val);
+      if (svc && val.length > 10) {
+        detector.classList.add('detected');
+        detectorIcon.textContent = svc.emoji;
+        detectorText.textContent = svc.name + ' link detected';
+        detectorBadge.textContent = svc.name;
+        detectorBadge.style.display = 'inline-flex';
+      } else if (val.length > 0) {
+        detector.classList.remove('detected');
+        detectorIcon.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.3"/><path d="M6 4v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="9" r="0.6" fill="currentColor"/></svg>`;
+        detectorText.textContent = 'Unrecognized URL';
+        detectorBadge.style.display = 'none';
+      } else {
+        detector.classList.remove('detected');
+        detectorIcon.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.3"/><path d="M6 4v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="9" r="0.6" fill="currentColor"/></svg>`;
+        detectorText.textContent = 'Paste a share link to begin';
+        detectorBadge.style.display = 'none';
+      }
+
+      // hide status/result when typing
+      hideStatus();
+      resultCard.classList.remove('visible');
+    });
+
+    // Clear button
+    clearBtn.addEventListener('click', () => {
+      urlInput.value = '';
+      clearBtn.classList.remove('visible');
+      detector.classList.remove('detected');
+      detectorIcon.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.3"/><path d="M6 4v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="9" r="0.6" fill="currentColor"/></svg>`;
+      detectorText.textContent = 'Paste a share link to begin';
+      detectorBadge.style.display = 'none';
+      hideStatus();
+      resultCard.classList.remove('visible');
+      urlInput.focus();
+    });
+
+    // Format buttons
+    formatBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        formatBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedFormat = btn.dataset.format;
+      });
+    });
+
+    function showStatus(type, msg) {
+      statusInner.className = `status-inner ${type}`;
+      statusMsg.textContent = msg;
+      statusArea.classList.add('visible');
+    }
+
+    function hideStatus() {
+      statusArea.classList.remove('visible');
+    }
+
+    function setLoading(val) {
+      convertBtn.classList.toggle('loading', val);
+      convertBtn.disabled = val;
+    }
+
+    // Convert
+    convertBtn.addEventListener('click', async () => {
+      const url = urlInput.value.trim();
+      if (!url) {
+        showStatus('error', 'Please enter a share link first.');
+        return;
+      }
+      if (!url.startsWith('http')) {
+        showStatus('error', 'That doesn\'t look like a valid URL.');
+        return;
+      }
+
+      setLoading(true);
+      showStatus('info', 'Fetching conversation…');
+
+      try {
+        const response = await fetch('/convert', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          lastResult = data.content;
+          
+          if (selectedFormat === 'copy') {
+            try {
+              await navigator.clipboard.writeText(data.content);
+              showStatus('success', `Copied ${data.messageCount} messages to clipboard!`);
+            } catch {
+              showStatus('error', 'Clipboard access denied.');
+            }
+          } else {
+            // Auto-download
+            const blob = new Blob([data.content], { type: 'text/plain' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = data.filename;
+            a.click();
+            URL.revokeObjectURL(a.href);
+            
+            showStatus('success', `Downloaded ${data.messageCount} messages!`);
+          }
+        } else {
+          showStatus('error', data.error || 'Failed to convert');
+        }
+      } catch (error) {
+        showStatus('error', 'Connection error. Is the server running?');
+      }
+
+      setLoading(false);
+    });
+
+    // Copy preview
+    copyPreviewBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(lastResult);
+        copyPreviewBtn.textContent = '✓ Copied';
+        setTimeout(() => copyPreviewBtn.textContent = 'Copy', 1800);
+      } catch { alert('Copy failed.'); }
+    });
+
+    // Download preview
+    downloadPreviewBtn.addEventListener('click', () => {
+      const blob = new Blob([lastResult], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = downloadPreviewBtn.dataset.filename || 'sharecontext.txt';
+      a.click();
+    });
+
+    function generateMockResult(url, service, fmt) {
+      const lines = [
+        `[${service} Conversation]`,
+        `Source: ${url}`,
+        `Exported: ${new Date().toLocaleString()}`,
+        ``,
+        `USER`,
+        `How does transformer attention work?`,
+        ``,
+        `ASSISTANT`,
+        `Transformer attention uses three matrices — Query, Key, and Value — derived from`,
+        `the input embeddings. For each token, the model computes dot products between its`,
+        `query and every key, scales by √d_k, applies softmax to get attention weights, then`,
+        `takes a weighted sum of the value vectors. This lets every token attend to every`,
+        `other token in the sequence simultaneously.`,
+        ``,
+        `USER`,
+        `What's the complexity?`,
+        ``,
+        `ASSISTANT`,
+        `The time and memory complexity is O(n²·d) where n is the sequence length and d is`,
+        `the model dimension. This quadratic scaling is why long-context models are expensive.`,
+      ];
+
+      if (fmt === 'md') {
+        return `# ${service} Conversation\n\n> **Source:** ${url}  \n> **Exported:** ${new Date().toLocaleString()}\n\n---\n\n**USER**\n\nHow does transformer attention work?\n\n**ASSISTANT**\n\nTransformer attention uses three matrices — Query, Key, and Value — derived from the input embeddings...\n\n**USER**\n\nWhat's the complexity?\n\n**ASSISTANT**\n\nThe time and memory complexity is O(n²·d) where n is the sequence length and d is the model dimension.`;
+      }
+      if (fmt === 'json') {
+        return JSON.stringify({
+          service,
+          source: url,
+          exported: new Date().toISOString(),
+          messages: [
+            { role: 'user', content: 'How does transformer attention work?' },
+            { role: 'assistant', content: 'Transformer attention uses three matrices — Query, Key, and Value...' },
+            { role: 'user', content: "What's the complexity?" },
+            { role: 'assistant', content: 'O(n²·d) where n is the sequence length and d is the model dimension.' },
+          ]
+        }, null, 2);
+      }
+      return lines.join('\n');
+    }
+  </script>
+</body>
+</html>
