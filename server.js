@@ -60,6 +60,9 @@ async function launchBrowser() {
   // Chrome cannot launch.
   if (process.env.PUPPETEER_EXECUTABLE_PATH) {
     launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
+  } else {
+    // On Render, set the executable path to the installed Chrome
+    launchOptions.executablePath = puppeteer.executablePath();
   }
 
   try {
