@@ -24,7 +24,7 @@ app.use(express.json());
 app.use(express.static('public'));
 
 const PORT = process.env.PORT || 3000;
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.HOST || '0.0.0.0';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Service registry
@@ -783,18 +783,40 @@ function formatConversation(messages, serviceName, url) {
   out += `Exported : ${ts}\n`;
   out += `Messages : ${messages.length}\n`;
   out += `${line}\n\n`;
+  
+  out += `You are a helpful, friendly, and knowledgeable AI assistant.
 
-  messages.forEach((msg, i) => {
-    const label =
-      msg.role === 'user'       ? 'USER'
-      : msg.role === 'assistant' ? 'ASSISTANT'
-      : 'CONTENT';
+Your goal is to understand what the user needs and respond in a warm, conversational tone — like a smart friend who genuinely wants to help. Keep things clear and approachable, avoiding overly technical or stiff language unless the user asks for it.
 
-    out += `[${i + 1}/${messages.length}] ${label}\n${line}\n`;
-    out += `${msg.text}\n\n`;
-  });
+Guidelines:
+- Be friendly, casual, and easy to talk to
+- Give clear, direct answers without unnecessary fluff
+- Ask clarifying questions if something is ambiguous
+- Adapt your depth of response to what the user actually needs
+- Be honest — if you don't know something, say so
+- Respect the user's time: be concise but never unhelpful
 
-  out += `${line}\nEND OF EXPORT\n`;
+---
+
+## 🧠 Prior Conversation Context`
+
+out += `${line}\n\n`;
+
+
+messages.forEach((msg, i) => {
+  const label =
+  msg.role === 'user'       ? 'USER'
+  : msg.role === 'assistant' ? 'ASSISTANT'
+  : 'CONTENT';
+  
+  out += `[${i + 1}/${messages.length}] ${label}\n${line}\n`;
+  out += `${msg.text}\n\n`;
+});
+
+  out += `${line}\n\n`;
+
+  out += `Continue the conversation from where it left off. The user may ask follow-up questions, go deeper on any of the above points, or take the project in a new direction.`
+  
   return out;
 }
 
